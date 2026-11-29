@@ -1,6 +1,6 @@
 # Fable · Napkin Lab · SVG
 
-Eleven napkins, each a single standalone SVG file: paper, pigment and light all described in text.
+Twelve napkins, each a single standalone SVG file: paper, pigment and light all described in text.
 
 | | |
 |---|---|
@@ -15,6 +15,7 @@ Eleven napkins, each a single standalone SVG file: paper, pigment and light all 
 | `lab/09-one-line-bend.svg` | After Mellan: the same face, by bending alone |
 | `lab/10-ginkgo-grown.svg` | Ginkgo, corrected: veins grown by a forking rule |
 | `lab/11-one-line-spacing.svg` | The same face, by spacing alone (a failure, kept) |
+| `lab/12-training-loss.svg` | Training Loss: a loss curve that becomes a sleeping cat (animated) |
 
 - `index.html` is the lab page.
 - `node build.js` regenerates everything in `lab/`.

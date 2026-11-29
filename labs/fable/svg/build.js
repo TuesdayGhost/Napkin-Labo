@@ -858,7 +858,88 @@ function ginkgo() {
   return frame({ title: 'ginkgo, corrected', seed: 71, body, defs });
 }
 
-const studies = { '01-hands': hands, '02-persimmons': persimmons, '03-egg': egg, '04-pressed': pressed, '05-lamp': lamp, '06-pond': pond, '07-winter-morning': winter, '08-one-line': oneLine, '09-one-line-bend': () => oneLine({ bend: true }), '10-ginkgo-grown': ginkgo, '11-one-line-spacing': () => oneLine({ space: true }) };
+// ================================================================== 12 training loss
+// A request I did not fully understand, taken literally: a loss curve that turns into a sleeping cat.
+// Thinking about it, the two were already the same drawing. The first spikes of training are ears.
+// The bump in the middle is double descent, or a haunch. And convergence is a tail lying flat on the x-axis.
+// One <path> does all of it: its `d` is animated between polylines with the same number of points.
+function loss() {
+  const R = rng(19), N = 150, T = 22;
+  const X = u => 120 + 570 * u, Y = L => 430 - 320 * L;
+  // what training looked like
+  const noise = [];
+  for (let i = 0; i <= N; i++) noise.push(R() - 0.5);
+  const raw = u => 0.07 + 0.8 * Math.exp(-5.2 * u) + 0.14 * Math.exp(-Math.pow((u - 0.022) / 0.012, 2)) + 0.3 * Math.exp(-Math.pow((u - 0.08) / 0.011, 2)) + 0.05 * Math.exp(-Math.pow((u - 0.44) / 0.09, 2));
+  const J = [], S = [];
+  for (let i = 0; i <= N; i++) { const u = i / N; S.push(raw(u)); J.push(Math.max(0.02, raw(u) + noise[i] * (0.035 + 0.13 * Math.exp(-3.5 * u)))); }
+  // what it was all along
+  const CP = [[0, .35], [.022, .6], [.05, .42], [.08, .6], [.105, .44], [.16, .41], [.23, .31], [.30, .315], [.42, .385], [.52, .365], [.60, .28], [.66, .14], [.70, .062], [.80, .045], [.93, .045], [.97, .062], [1, .11]];
+  const catAt = u => { let k = 0; while (k < CP.length - 2 && CP[k + 1][0] < u) k++; const [a, la] = CP[k], [b, lb] = CP[k + 1], t = clamp((u - a) / (b - a), 0, 1); return la + (lb - la) * (u < 0.105 ? t : t * t * (3 - 2 * t)); };
+  const C0 = []; for (let i = 0; i <= N; i++) C0.push(catAt(i / N));
+  const C = C0.map((v, i) => i < 17 || i > N - 3 ? v : (C0[i - 2] + 2 * C0[i - 1] + 3 * v + 2 * C0[i + 1] + C0[i + 2]) / 9);
+  const Cb = C.map((v, i) => v * (1 + 0.035 * Math.exp(-Math.pow((i / N - 0.44) / 0.16, 2))));     // breathing in
+  const line = A => 'M' + A.map((L, i) => n1(X(i / N)) + ',' + n1(Y(L))).join('L');
+  const fill = A => line(A) + `L690,430L124,430C108,424 106,392 112,372C114,360 118,350 120,${n1(Y(A[0]))}Z`;
+  const anim = (attr, kt, vals, extra = '') => `<animate attributeName="${attr}" dur="${T}s" repeatCount="indefinite" keyTimes="${kt.join(';')}" values="${vals.join(';')}" ${extra}/>`;
+  const fade = (a, b, c = 0.955, d = 0.975) => anim('opacity', [0, a, b, c, d, 1], [0, 0, 1, 1, 0, 0]);
+  const txt = (x, y, t, size = 12, extra = '') => `<text x="${x}" y="${y}" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="${size}" ${/fill=/.test(extra) ? '' : 'fill="#8d8474"'} ${extra}>${t}</text>`;
+
+  let ticks = '';
+  for (let k = 0; k <= 3; k++) ticks += `<path d="M${120 + 190 * k},430v6"/>` + txt(120 + 190 * k, 451, k * 100, 11, 'text-anchor="middle" stroke="none"');
+  [[1, '1.0'], [0.5, '0.5'], [0, '0']].forEach(([L, t]) => { ticks += `<path d="M104,${Y(L)}h-6"/>` + txt(92, Y(L) + 4, t, 11, 'text-anchor="end" stroke="none"'); });
+  const hold = [0.5, 0.58, 0.66, 0.74, 0.82, 0.9, 0.955];
+  const z = (x, y, s, a) => `<g opacity="0">${txt(x, y, 'z', s, 'fill="#6f7aa8"')}${anim('opacity', [0, a, a + 0.035, a + 0.11, a + 0.15, 1], [0, 0, 1, 1, 0, 0])}<animateTransform attributeName="transform" type="translate" dur="${T}s" repeatCount="indefinite" keyTimes="0;${a};${a + 0.15};1" values="0,6;0,6;7,-9;7,-9"/></g>`;
+
+  const defs = M.pencil('pencil', 3, 2.8, -0.72) + M.hand('hand', 8, 1.2, 0.05)
+    + M.wash('fur', 44, { scale: 5, freq: 0.03, rim: 5, edge: 0.7, pool: [2.4, -0.45], soft: 1 });
+  const body = `
+  <g style="mix-blend-mode:multiply" fill="none" stroke="#6b665c" stroke-width="1" stroke-linecap="round">
+    <path d="M104,96V430H712" filter="url(#hand)"/>
+    ${ticks}
+    ${txt(104, 90, 'loss', 13, 'text-anchor="middle" stroke="none"')}
+    ${txt(712, 470, 'epoch', 13, 'text-anchor="end" stroke="none"')}
+  </g>
+  ${txt(128, 84, 'Training Loss', 19, 'fill="#4a4744"')}
+  <g opacity="0">${txt(262, 84, '… a cat?', 13)}${anim('opacity', [0, 0.05, 0.09, 0.3, 0.34, 1], [0, 0, 1, 1, 0, 0])}</g>
+  <g opacity="0">${txt(262, 84, 'converged at epoch 300. do not disturb.', 13)}${fade(0.5, 0.56)}</g>
+  <g style="mix-blend-mode:multiply" opacity="0">
+    <path d="${fill(C)}" fill="#e9a04a" filter="url(#fur)">${anim('d', hold, [C, Cb, C, Cb, C, Cb, C].map(fill))}</path>
+    ${fade(0.47, 0.56)}
+  </g>
+  <g style="mix-blend-mode:multiply" opacity="0">
+    <g fill="none" stroke="#4a3a2c" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" filter="url(#pencil)">
+      <path d="M120,${n1(Y(C[0]))}C118,350 114,360 112,372C106,392 108,424 124,430"/>
+      <path d="M150,356q12,9 27,1" stroke-width="2"/>
+      <path d="M112,376l-4,2l4,3M109,381q4,7 12,4"/>
+      <path d="M118,384L80,376M117,389L78,390M118,394L82,404"/>
+      <path d="M127,294L133,258L140,290M159,290L166,258L173,290" stroke-width="1"/>
+      <path d="M186,430q18,-17 44,-9q12,5 6,9M214,430q10,-11 24,-6"/>
+      <path d="M446,430q-14,-58 40,-66"/>
+      <path d="M296,340q10,24 2,50M330,333q12,26 4,58M366,328q12,28 5,60M402,326q10,26 4,56M224,316q8,12 4,28M244,322q7,12 3,26" stroke="#b5622a" stroke-width="3" opacity=".75"/>
+      <path d="M560,418v9M592,417v10M624,417v10M656,415v11" stroke="#b5622a" stroke-width="3" opacity=".75"/>
+    </g>
+    ${fade(0.5, 0.58)}
+  </g>
+  <path d="${line(J)}" fill="none" stroke="#22308f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" style="mix-blend-mode:multiply">
+    ${anim('stroke-dashoffset', [0, 0.02, 0.27, 1], [1, 1, 0, 0])}
+    ${anim('d', [0, 0.33, 0.4, 0.5].concat(hold.slice(1), [1]), [J, J, S, C, Cb, C, Cb, C, Cb, C, C].map(line))}
+    ${anim('stroke', [0, 0.4, 0.5, 1], ['#22308f', '#22308f', '#4a3a2c', '#4a3a2c'])}
+    ${anim('opacity', [0, 0.955, 0.975, 0.999, 1], [1, 1, 0, 0, 1])}
+  </path>
+  <g opacity="0" fill="none" stroke-linecap="round">
+    <path d="M556,112h26" stroke="#22308f" stroke-width="2"/>${txt(590, 116, 'train', 12, 'stroke="none"')}
+    ${anim('opacity', [0, 0.02, 0.06, 0.4, 0.46, 1], [0, 0, 1, 1, 0, 0])}
+  </g>
+  <g opacity="0" fill="none" stroke-linecap="round">
+    <path d="M556,112h26" stroke="#4a3a2c" stroke-width="2"/>${txt(590, 116, 'cat', 12, 'stroke="none"')}
+    ${fade(0.48, 0.54)}
+  </g>
+  ${z(196, 268, 15, 0.58)}${z(214, 244, 19, 0.63)}${z(236, 214, 25, 0.68)}${z(196, 268, 15, 0.78)}${z(214, 244, 19, 0.83)}
+  <g style="mix-blend-mode:multiply">${sign(110, 478, 0.66, 'stroke="#4a4744" stroke-width="2.2" filter="url(#pencil)"')}</g>`;
+  return frame({ title: 'training loss', seed: 81, body, defs });
+}
+
+const studies = { '01-hands': hands, '02-persimmons': persimmons, '03-egg': egg, '04-pressed': pressed, '05-lamp': lamp, '06-pond': pond, '07-winter-morning': winter, '08-one-line': oneLine, '09-one-line-bend': () => oneLine({ bend: true }), '10-ginkgo-grown': ginkgo, '11-one-line-spacing': () => oneLine({ space: true }), '12-training-loss': loss };
 for (const [name, fn] of Object.entries(studies)) {
   const svg = fn();
   fs.writeFileSync(path.join(OUT, name + '.svg'), svg);
