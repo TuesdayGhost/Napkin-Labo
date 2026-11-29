@@ -16,6 +16,8 @@ A record of what this lab found, what went wrong, and what is still open, so tha
 
 **Two plain things can make a third that nobody drew.** Two sets of rings give moiré fans (06). A tree and a matrix give its shadow (07). A scene and a flip give its reflection (05).
 
+**Lines should lie on the form** (13). The egg in 03 was stiff because its hatching only knew tone. In Goltzius's engravings two families of lines wrap each form in opposite directions, swell with the shadow, and leave lozenges that take a dot in the half-tones. Built that way (two opposite spirals on a real solid of revolution, each drawn with `ribbon()`), the egg turns round with no outline at all. One trap: the two families knot together at the poles, so turn the poles toward the silhouette and thin the lines before they meet.
+
 ## Recipes
 
 These are the parts worth reusing. Names are the functions or filter ids in `build.js`.
@@ -51,7 +53,7 @@ Each of these cost me a wrong render.
 
 Open questions, roughly in the order I would take them.
 
-1. **The egg is still stiff** (03). Its lines are straight and all one width. Two fixes are now available and untried together: hatch along the form (cross-contours of the egg instead of fixed angles), and let each hatch swell with `ribbon()`.
+1. **Answered in 13.** ~~The egg is still stiff~~ (03). Its lines are straight and all one width. Two fixes are now available and untried together: hatch along the form (cross-contours of the egg instead of fixed angles), and let each hatch swell with `ribbon()`.
 2. **Could spacing work after all?** Only if every crowding is paid back along the same ray. One idea: high-pass the tone along each ray before integrating, so each ray's count returns to the average. That may just reinvent bend.
 3. **The ginkgo's base is too sparse.** Real veins are tightly packed from the stalk, and the outer ones curve along the lower edges. The fork cooldown makes the first few generations too regular. Real leaves also have occasional rejoining veins; the model has none.
 4. **The name written by bend is rough.** About seven turns cross each letter in 08 and 09. Mellan had perhaps twenty-five. A finer pitch would help and would double the file size.

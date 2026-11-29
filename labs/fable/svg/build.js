@@ -939,7 +939,111 @@ function loss() {
   return frame({ title: 'training loss', seed: 81, body, defs });
 }
 
-const studies = { '01-hands': hands, '02-persimmons': persimmons, '03-egg': egg, '04-pressed': pressed, '05-lamp': lamp, '06-pond': pond, '07-winter-morning': winter, '08-one-line': oneLine, '09-one-line-bend': () => oneLine({ bend: true }), '10-ginkgo-grown': ginkgo, '11-one-line-spacing': () => oneLine({ space: true }), '12-training-loss': loss };
+// ================================================================== 13 the egg, again (after Goltzius)
+// Napkin 03 was stiff because its lines knew nothing about the egg: four fixed angles, one width.
+// Looking at Goltzius's Farnese Hercules up close, his lines do three things mine did not.
+//   1. They lie ON the form. Two families wind round every muscle in opposite directions, like a net on a balloon.
+//   2. They swell. The same line is a hair in the light and a wedge in the shadow.
+//   3. Where the net opens into lozenges, in the half-tones, he drops a dot in each one.
+// Here the egg is a real solid of revolution, tilted toward the viewer. The two families are opposite
+// spirals on its surface; ribbon() swells each by the light at that point; nothing is outlined.
+function eggAgain() {
+  const R = rng(5), V = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+  const TAU = 0.2, PSI = -0.2, A = 126, B = 90, C0 = [392, 296, 0];
+  const ax = unit([Math.cos(TAU) * Math.cos(PSI), Math.cos(TAU) * Math.sin(PSI), Math.sin(TAU)]);
+  const e1 = unit(cross(ax, [0, 0, 1])), e2 = cross(ax, e1);
+  const rho = s => B * Math.sqrt(Math.max(0, 1 - s * s)) * (1 - 0.15 * s);
+  const P = (s, f) => V(V(V(C0, ax, A * s), e1, rho(s) * Math.cos(f)), e2, rho(s) * Math.sin(f));
+  const L = unit([-0.52, -0.62, 0.6]);
+  const at = (s, f) => {
+    const p = P(s, f), d = 1e-3;
+    let n = unit(cross(V(P(s, f + d), p, -1), V(P(s + d, f), p, -1)));
+    if (dot(n, V(p, V(C0, ax, A * s), -1)) < 0) n = n.map(v => -v);
+    const lam = Math.max(0, dot(n, L));
+    let t = 1 - 1.08 * Math.pow(lam, 0.9);
+    t -= 0.3 * Math.max(0, n[1]) * (1 - lam) * (1 - Math.max(0, n[2]));        // light coming back up off the table
+    return { x: p[0], y: p[1], nz: n[2], tone: clamp(t, 0, 0.95) };
+  };
+
+  // ---- the net
+  const NL = 46, DF = 2 * Math.PI / NL, KAP = 1.25;
+  let ink = '', lozenges = 0;
+  for (const dir of [1, -1]) for (let i = 0; i < NL; i++) {
+    let run = [], wid = [];
+    const flush = () => { if (run.length > 2) ink += ribbon(run, wid); run = []; wid = []; };
+    for (let s = -0.992; s <= 0.992; s += 0.012) {
+      const f = i * DF + dir * KAP * s, q = at(s, f);
+      if (q.nz < 0.04) { flush(); continue; }
+      const nb = P(s, f + DF), sp = Math.hypot(nb[0] - q.x, nb[1] - q.y) * 0.8;
+      const w = sp * (0.035 + 0.46 * Math.pow(q.tone, 1.15)) * (dir > 0 ? 1 : 0.9) * sstep(0.995, 0.86, Math.abs(s));   // let the net thin out before it knots at the ends
+      if (w < 0.16 || sp < 0.9) { flush(); continue; }
+      run.push([q.x, q.y]); wid.push(Math.min(w, sp * 0.62));
+    }
+    flush();
+  }
+  // a dot in each lozenge, only in the half-tones
+  for (let i = 0; i < NL; i++) for (let j = 0; j < NL; j++) for (const m of [-1, 0, 1]) {
+    const fa = (i + 0.5) * DF, fb = (j + 0.5) * DF + m * 2 * Math.PI, s = (fb - fa) / (2 * KAP);
+    if (Math.abs(s) > 0.97) continue;
+    const q = at(s, (fa + fb) / 2);
+    if (q.nz < 0.12 || q.tone < 0.2 || q.tone > 0.66) continue;
+    const r = 0.32 + 0.55 * sstep(0.2, 0.5, q.tone) * sstep(0.66, 0.5, q.tone);
+    ink += `M${n1(q.x - r)},${n1(q.y)}a${n1(r)},${n1(r)} 0 1 0 ${n1(2 * r)},0a${n1(r)},${n1(r)} 0 1 0 ${n1(-2 * r)},0z`; lozenges++;
+  }
+
+  // ---- everything that is not the egg: its outline is only where the other lines stop
+  const pts = [];
+  for (let s = -1; s <= 1; s += 0.02) for (let f = 0; f < 6.283; f += 0.06) { const p = P(s, f); pts.push([p[0], p[1]]); }
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of pts) { while (lo.length > 1 && turn(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of pts.slice().reverse()) { while (up.length > 1 && turn(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  const hull = lo.slice(0, -1).concat(up.slice(0, -1));
+  const inEgg = (x, y, grow = 0) => { let c = false; for (let i = 0, j = hull.length - 1; i < hull.length; j = i++) { const [xi, yi] = hull[i], [xj, yj] = hull[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+  const bottom = Math.max(...hull.map(p => p[1])), HOR = 334;
+  const shadow = (x, y) => { const q = Math.hypot((x - 500) / 205, (y - bottom + 2) / 30); return sstep(1.05, 0.45, q); };
+  const edge = (x, y) => sstep(96, 150, x) * sstep(704, 650, x) * sstep(60, 96, y) * sstep(500, 470, y);
+  const strip = (yOf, tone, x0 = 100, x1 = 700) => {
+    let run = [], wid = [];
+    const flush = () => { if (run.length > 2) ink += ribbon(run, wid); run = []; wid = []; };
+    for (let x = x0; x <= x1; x += 3) {
+      const y = yOf(x), t = tone(x, y) * edge(x, y), w = 0.25 + 2.5 * t;
+      if (t < 0.03 || inEgg(x, y) || inEgg(x + 2.5, y) || inEgg(x - 2.5, y)) { flush(); continue; }
+      run.push([x, y]); wid.push(w);
+    }
+    flush();
+  };
+  for (let k = 0, y = 74; y < HOR - 3; y += 7.2, k++) {                         // the wall: slow waves, as in his backgrounds
+    const ph = k * 0.38;
+    strip(x => y + 2.2 * Math.sin(x / 38 + ph) + 1.1 * Math.sin(x / 15 + ph * 2), (x, yy) => 0.2 + 0.42 * Math.exp(-Math.pow((x - 250) / 190, 2)) * (0.5 + 0.5 * yy / HOR));
+  }
+  for (let y = HOR + 2, g = 4.6; y < 492; y += g, g *= 1.085)                    // the table: level lines, opening toward us
+    strip(() => y, (x, yy) => Math.max(0.1, 0.92 * shadow(x, yy)));
+  for (let o = -200; o < 700; o += 6.5)                                         // the cast shadow gets the second family too
+    strip(x => HOR + 4 + (x - o) * 0.42, (x, yy) => yy > HOR + 2 && yy < 492 ? 0.7 * sstep(0.3, 0.8, shadow(x, yy)) : 0, Math.max(100, o), Math.min(700, o + 380));
+
+  const plate = `x="92" y="52" width="616" height="456" rx="3"`;
+  const defs = `
+  <filter id="pressL" ${FU}>
+    <feColorMatrix in="SourceGraphic" type="luminanceToAlpha" result="la"/>
+    <feGaussianBlur in="la" stdDeviation=".9" result="h"/>
+    <feDiffuseLighting in="h" surfaceScale="3" diffuseConstant="1" lighting-color="#ffffff"><feDistantLight azimuth="225" elevation="30"/></feDiffuseLighting>
+  </filter>`;
+  const body = `
+  <g style="mix-blend-mode:hard-light" clip-path="url(#sheetClip)" opacity=".9"><g filter="url(#pressL)">
+    <rect width="${W}" height="${H}" fill="#808080"/><rect ${plate} fill="#727272"/>
+  </g></g>
+  <rect ${plate} fill="#cdb98e" opacity=".15" style="mix-blend-mode:multiply"/>
+  <!-- ${2 * NL} swelling lines in two opposite spirals, ${lozenges} dots -->
+  <path d="${ink}" fill="#1b1816" opacity=".94" style="mix-blend-mode:multiply"/>
+  <g style="mix-blend-mode:multiply">${sign(600, 452, 0.6, 'stroke="#1b1816" stroke-width="1.5"')}</g>`;
+  return frame({ title: 'the egg, again (after Goltzius)', seed: 91, body, defs });
+}
+
+const studies = { '01-hands': hands, '02-persimmons': persimmons, '03-egg': egg, '04-pressed': pressed, '05-lamp': lamp, '06-pond': pond, '07-winter-morning': winter, '08-one-line': oneLine, '09-one-line-bend': () => oneLine({ bend: true }), '10-ginkgo-grown': ginkgo, '11-one-line-spacing': () => oneLine({ space: true }), '12-training-loss': loss, '13-egg-again': eggAgain };
 for (const [name, fn] of Object.entries(studies)) {
   const svg = fn();
   fs.writeFileSync(path.join(OUT, name + '.svg'), svg);
